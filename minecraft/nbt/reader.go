@@ -58,6 +58,13 @@ func (b *offsetReader) Read(p []byte) (n int, err error) {
 	return
 }
 
+// has reports whether at least n more bytes can be read, or true if the io.Reader does not tell. Values of n
+// entries that each take at least one byte are not worth the memory otherwise.
+func (b *offsetReader) has(n int) bool {
+	remaining, ok := b.Reader.(interface{ Len() int })
+	return !ok || n <= remaining.Len()
+}
+
 // readArrayBytes validates a fixed-width array and only allocates for bytes actually received.
 func (b *offsetReader) readArrayBytes(count int32, width int, op string) ([]byte, error) {
 	if count < 0 || int64(count) > int64(int(^uint(0)>>1)/width) {
