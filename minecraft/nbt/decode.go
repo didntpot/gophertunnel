@@ -550,7 +550,7 @@ func (d *Decoder) tag() (t tagType, tagName string, err error) {
 }
 
 func (d *Decoder) checkRemaining(length int, op string) error {
-	if remaining, ok := d.r.Reader.(interface{ Len() int }); ok && length > remaining.Len() {
+	if !d.r.has(length) {
 		return BufferOverrunError{Op: op}
 	}
 	return nil
