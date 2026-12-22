@@ -391,6 +391,10 @@ func (d *Decoder) unmarshalTag(val reflect.Value, t tagType, tagName string) err
 			if length < 0 {
 				return BufferOverrunError{Op: "Slice"}
 			}
+			// Every element takes at least one byte, so a longer list is cut short and not worth the memory.
+			if err := d.checkRemaining(int(length), "Slice"); err != nil {
+				return err
+			}
 			v := reflect.MakeSlice(sliceType, int(length), int(length))
 			for i := 0; i < int(length); i++ {
 				if err := d.unmarshalTag(v.Index(i), listType, ""); err != nil {
