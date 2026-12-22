@@ -61,8 +61,11 @@ func (encoder *Encoder) EnableEncryption(keyBytes [32]byte) {
 	encoder.encrypt = newEncrypt(keyBytes[:], stream)
 }
 
-// EnableCompression enables compression for the Encoder.
+// EnableCompression enables compression for the Encoder. A StreamCompression starts a new stream.
 func (encoder *Encoder) EnableCompression(compression Compression, threshold int) {
+	if s, ok := compression.(StreamCompression); ok {
+		compression = s.Stream()
+	}
 	encoder.compression = compression
 	encoder.compressionThreshold = threshold
 }

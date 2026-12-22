@@ -81,8 +81,11 @@ func (decoder *Decoder) EnableEncryption(keyBytes [32]byte) {
 }
 
 // EnableCompression enables compression for the Decoder. A maxDecompressedLen of 0 uses
-// DefaultMaxDecompressedLen; a negative value disables the limit.
+// DefaultMaxDecompressedLen; a negative value disables the limit. A StreamCompression starts a new stream.
 func (decoder *Decoder) EnableCompression(compression Compression, maxDecompressedLen int) {
+	if s, ok := compression.(StreamCompression); ok {
+		compression = s.Stream()
+	}
 	decoder.decompress = true
 	decoder.compression = compression
 	if maxDecompressedLen == 0 {
@@ -206,10 +209,10 @@ func (decoder *Decoder) readBatch() (data []byte, pooled *[]byte, err error) {
 			if !ok {
 				return nil, nil, fmt.Errorf("decompress batch: unknown compression algorithm %v", data[0])
 			}
-			if compression != decoder.compression {
-				return nil, nil, fmt.Errorf("decompress batch: unexpected compression algorithm: got %v, expected %v", compression, decoder.compression)
+			if got, expected := compression.EncodeCompression(), decoder.compression.EncodeCompression(); got != expected {
+				return nil, nil, fmt.Errorf("decompress batch: unexpected compression algorithm: got %v, expected %v", got, expected)
 			}
-			data, pooled, err = decoder.decompressBatch(compression, data[1:])
+			data, pooled, err = decoder.decompressBatch(decoder.compression, data[1:])
 			if err != nil {
 				return nil, pooled, fmt.Errorf("decompress batch: %w", err)
 			}

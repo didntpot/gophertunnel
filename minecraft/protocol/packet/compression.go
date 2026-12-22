@@ -23,6 +23,16 @@ type Compression interface {
 	Decompress(compressed []byte, limit int) ([]byte, error)
 }
 
+// StreamCompression is a Compression whose batches may refer back to the batches before them. Its state cannot be
+// shared, so an Encoder and a Decoder each use a Compression of their own, obtained by calling Stream.
+type StreamCompression interface {
+	Compression
+	// Stream returns a new Compression for one direction of one connection. Every batch of that direction must be
+	// passed to it in order, and it is not safe for concurrent use. Once Compress or Decompress returns an error,
+	// it must not be used again.
+	Stream() Compression
+}
+
 type appendCompression interface {
 	CompressAppend(dst, decompressed []byte) ([]byte, error)
 	MaxCompressedLen(decompressedLen int) int
@@ -45,6 +55,9 @@ var (
 	// SnappyCompression is the implementation of the Snappy compression
 	// algorithm. Snappy currently crashes devices without `avx2`.
 	SnappyCompression snappyCompression
+	// ZstdCompression is the implementation of the Zstandard compression algorithm, in which all batches of one
+	// direction of a connection form a single stream. Clients before 1.27.0 do not support it.
+	ZstdCompression zstdCompression
 
 	DefaultCompression Compression = FlateCompression
 )
@@ -56,6 +69,8 @@ type (
 	flateCompression struct{}
 	// snappyCompression is the implementation of the Snappy compression algorithm.
 	snappyCompression struct{}
+	// zstdCompression is the implementation of the Zstandard compression algorithm.
+	zstdCompression struct{}
 )
 
 // flateDecompressPool is a sync.Pool for io.ReadCloser flate readers. These are
@@ -254,6 +269,7 @@ func appendReader(dst []byte, r io.Reader, limit int) ([]byte, error) {
 func init() {
 	RegisterCompression(flateCompression{})
 	RegisterCompression(snappyCompression{})
+	RegisterCompression(zstdCompression{})
 }
 
 var compressions = map[uint16]Compression{}

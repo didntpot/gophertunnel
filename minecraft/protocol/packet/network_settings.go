@@ -7,6 +7,7 @@ import (
 const (
 	CompressionAlgorithmFlate = iota
 	CompressionAlgorithmSnappy
+	CompressionAlgorithmZstd
 	CompressionAlgorithmNone = 0xffff
 )
 
