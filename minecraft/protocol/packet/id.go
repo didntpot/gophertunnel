@@ -157,7 +157,7 @@ const (
 	IDPositionTrackingDBClientRequest
 	IDDebugInfo
 	IDPacketViolationWarning
-	IDMotionPredictionHints
+	_
 	IDAnimateEntity
 	IDCameraShake
 	IDPlayerFog
@@ -268,4 +268,6 @@ const (
 	IDClientboundMusicPlaybackFailure
 	IDVirtualContainerOpen
 	IDVirtualContainerClose
+	IDClientboundPackSettingsRemotePackCatalog
+	IDClientboundShiftCollections
 )

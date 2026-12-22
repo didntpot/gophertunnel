@@ -190,6 +190,25 @@ func (x *SystemCategory) Marshal(r IO) {
 	r.Uint64(&x.SystemIndex)
 }
 
+// EntitySystemDiagnosticSummary holds the diagnostics of the entities and the systems of a client.
+type EntitySystemDiagnosticSummary struct {
+	// EntityTimings is a list of entity timing entries.
+	EntityTimings []EntityDiagnosticTimingInfo
+	// SystemTimings is a list of system timing entries.
+	SystemTimings []SystemDiagnosticTimingInfo
+	// SystemCategories maps diagnostics category names to system indices.
+	SystemCategories Optional[[]SystemCategory]
+}
+
+// Marshal encodes/decodes an EntitySystemDiagnosticSummary.
+func (x *EntitySystemDiagnosticSummary) Marshal(r IO) {
+	Slice(r, &x.EntityTimings)
+	Slice(r, &x.SystemTimings)
+	OptionalFunc(r, &x.SystemCategories, func(s *[]SystemCategory) {
+		Slice(r, s)
+	})
+}
+
 // WhiskerScopeDataSummary represents a whisker profiler scope diagnostic summary.
 type WhiskerScopeDataSummary struct {
 	// Label is the label of the whisker scope.

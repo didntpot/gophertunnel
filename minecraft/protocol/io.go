@@ -58,6 +58,7 @@ type IO interface {
 	RGB(x *color.RGBA)
 	RGBA(x *color.RGBA)
 	BEARGB(x *color.RGBA)
+	Int32RGB(x *color.RGBA)
 	Int32RGBA(x *color.RGBA)
 	EntityMetadata(x *EntityMetadata)
 	Item(x *ItemStack)
@@ -74,6 +75,7 @@ type IO interface {
 	AbilityValue(x *any)
 	Bitset(x *Bitset, size int)
 	PackSetting(x *PackSetting)
+	PackSettingDefinition(x *PackSettingDefinition)
 	ShapeData(x *ShapeData)
 
 	ShieldID() int32

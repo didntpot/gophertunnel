@@ -162,6 +162,14 @@ func (w *Writer) RGBA(x *color.RGBA) {
 	w.Uint32(&val)
 }
 
+// Int32RGB writes a color.RGBA x as three int32s to the underlying buffer, without its alpha.
+func (w *Writer) Int32RGB(x *color.RGBA) {
+	red, green, blue := int32(x.R), int32(x.G), int32(x.B)
+	w.Int32(&red)
+	w.Int32(&green)
+	w.Int32(&blue)
+}
+
 // Int32RGBA writes a color.RGBA x as four int32s to the underlying buffer.
 func (w *Writer) Int32RGBA(x *color.RGBA) {
 	red, green, blue, alpha := int32(x.R), int32(x.G), int32(x.B), int32(x.A)
@@ -513,6 +521,16 @@ func (w *Writer) PackSetting(x *PackSetting) {
 	default:
 		w.UnknownEnumOption(x.Value, "pack setting")
 	}
+}
+
+// PackSettingDefinition writes a PackSettingDefinition to the writer.
+func (w *Writer) PackSettingDefinition(x *PackSettingDefinition) {
+	var definitionType uint32
+	if !lookupPackSettingDefinitionType(*x, &definitionType) {
+		w.UnknownEnumOption(fmt.Sprintf("%T", *x), "pack setting definition type")
+	}
+	w.Varuint32(&definitionType)
+	(*x).Marshal(w)
 }
 
 // ShapeData writes a ShapeData to the writer.

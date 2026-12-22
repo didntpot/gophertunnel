@@ -64,11 +64,15 @@ func (x *PresenceInfo) Marshal(r IO) {
 type ManagedChatJoinInfo struct {
 	// Enabled specifies if the server routes chat through Mojang Managed Chat.
 	Enabled bool
+	// GlobalChatEnabled specifies if the server offers global chat, which spans its instances. Clients ignore it
+	// unless Enabled is set.
+	GlobalChatEnabled bool
 }
 
 // Marshal encodes/decodes a ManagedChatJoinInfo.
 func (x *ManagedChatJoinInfo) Marshal(r IO) {
 	r.Bool(&x.Enabled)
+	r.Bool(&x.GlobalChatEnabled)
 }
 
 // ServerJoinInformation contains optional information about the server the player is joining.

@@ -183,6 +183,19 @@ func (r *Reader) RGBA(x *color.RGBA) {
 	}
 }
 
+// Int32RGB reads a color.RGBA x from three int32s.
+func (r *Reader) Int32RGB(x *color.RGBA) {
+	var red, green, blue int32
+	r.Int32(&red)
+	r.Int32(&green)
+	r.Int32(&blue)
+	*x = color.RGBA{
+		R: byte(red),
+		G: byte(green),
+		B: byte(blue),
+	}
+}
+
 // Int32RGBA reads a color.RGBA x from four int32s.
 func (r *Reader) Int32RGBA(x *color.RGBA) {
 	var red, green, blue, alpha int32
@@ -614,6 +627,17 @@ func (r *Reader) PackSetting(x *PackSetting) {
 	default:
 		r.UnknownEnumOption(t, "pack setting")
 	}
+}
+
+// PackSettingDefinition reads a PackSettingDefinition's type and value from the reader.
+func (r *Reader) PackSettingDefinition(x *PackSettingDefinition) {
+	var definitionType uint32
+	r.Varuint32(&definitionType)
+	if !lookupPackSettingDefinition(definitionType, x) {
+		r.UnknownEnumOption(definitionType, "pack setting definition type")
+		return
+	}
+	(*x).Marshal(r)
 }
 
 // ShapeData reads a ShapeData's type from the reader.

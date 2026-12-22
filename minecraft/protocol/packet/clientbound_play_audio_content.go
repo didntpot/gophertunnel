@@ -15,6 +15,9 @@ type ClientboundPlayAudioContent struct {
 	PlaybackType uint8
 	// Sound holds the options used to play the sound, such as its position, volume and pitch.
 	Sound PlaySound
+	// FadeOutSeconds is the time in seconds over which music that is playing fades out before the content starts.
+	// It only applies if PlaybackType is protocol.AudioContentPlaybackTypeMusic.
+	FadeOutSeconds float32
 }
 
 // ID ...
@@ -27,4 +30,5 @@ func (pk *ClientboundPlayAudioContent) Marshal(io protocol.IO) {
 	io.String(&pk.PlaybackContent)
 	protocol.AudioContentPlaybackType(io, &pk.PlaybackType)
 	pk.Sound.Marshal(io)
+	io.Float32(&pk.FadeOutSeconds)
 }

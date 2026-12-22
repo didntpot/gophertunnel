@@ -16,6 +16,8 @@ const (
 	AttributeDataTypeFloat
 	AttributeDataTypeColour
 	AttributeDataTypeString
+	AttributeDataTypeLighting
+	AttributeDataTypeAtmosphere
 )
 
 const (
@@ -96,6 +98,108 @@ var attributeStringOperations = NewStringEnum[int32]("string attribute operation
 	AttributeStringOperationOverride: "override",
 })
 
+const (
+	AttributeCompositeOperationOverride = iota
+	AttributeCompositeOperationAlphaBlend
+
+	// attributeCompositeOperationEnd follows the last operation. Add new ones above it.
+	attributeCompositeOperationEnd
+)
+
+var attributeCompositeOperations = NewStringEnum[int32]("composite attribute operation", 0, attributeCompositeOperationEnd, []string{
+	AttributeCompositeOperationOverride:   "override",
+	AttributeCompositeOperationAlphaBlend: "alpha_blend",
+})
+
+// LightingAttributeData is the value of an attribute that holds the lighting of an environment. Fields left
+// empty are not contributed by the attribute.
+type LightingAttributeData struct {
+	// SunIlluminance is the illuminance of the sun.
+	SunIlluminance Optional[float32]
+	// SunColour is the colour of the light of the sun. Its alpha is not sent.
+	SunColour Optional[color.RGBA]
+	// MoonIlluminance is the illuminance of the moon.
+	MoonIlluminance Optional[float32]
+	// MoonColour is the colour of the light of the moon. Its alpha is not sent.
+	MoonColour Optional[color.RGBA]
+	// OrbitalOffsetDegrees is the angle, in degrees, by which the orbit of the sun and the moon is offset.
+	OrbitalOffsetDegrees Optional[float32]
+	// FlashIlluminance is the illuminance of a flash, such as that of the end.
+	FlashIlluminance Optional[float32]
+	// FlashColour is the colour of a flash. Its alpha is not sent.
+	FlashColour Optional[color.RGBA]
+	// EmissiveDesaturation is how much the light of emissive blocks is desaturated.
+	EmissiveDesaturation Optional[float32]
+	// AmbientIlluminance is the illuminance of the ambient light.
+	AmbientIlluminance Optional[float32]
+	// AmbientColour is the colour of the ambient light. Its alpha is not sent.
+	AmbientColour Optional[color.RGBA]
+	// SkyIntensity is the intensity of the light of the sky.
+	SkyIntensity Optional[float32]
+	// Operation is the operation that combines the value with that of the layers below. It is one of the
+	// AttributeCompositeOperation constants.
+	Operation int32
+}
+
+// Marshal encodes/decodes a LightingAttributeData.
+func (x *LightingAttributeData) Marshal(r IO) {
+	OptionalFunc(r, &x.SunIlluminance, r.Float32)
+	OptionalFunc(r, &x.SunColour, r.Int32RGB)
+	OptionalFunc(r, &x.MoonIlluminance, r.Float32)
+	OptionalFunc(r, &x.MoonColour, r.Int32RGB)
+	OptionalFunc(r, &x.OrbitalOffsetDegrees, r.Float32)
+	OptionalFunc(r, &x.FlashIlluminance, r.Float32)
+	OptionalFunc(r, &x.FlashColour, r.Int32RGB)
+	OptionalFunc(r, &x.EmissiveDesaturation, r.Float32)
+	OptionalFunc(r, &x.AmbientIlluminance, r.Float32)
+	OptionalFunc(r, &x.AmbientColour, r.Int32RGB)
+	OptionalFunc(r, &x.SkyIntensity, r.Float32)
+	attributeCompositeOperations.Marshal(r, &x.Operation)
+}
+
+// AtmosphereAttributeData is the value of an attribute that holds the atmospheric scattering of an environment.
+// Fields left empty are not contributed by the attribute.
+type AtmosphereAttributeData struct {
+	// SkyZenithColour is the colour of the sky straight up. Its alpha is not sent.
+	SkyZenithColour Optional[color.RGBA]
+	// SkyHorizonColour is the colour of the sky at the horizon. Its alpha is not sent.
+	SkyHorizonColour Optional[color.RGBA]
+	// HorizonBlendMin is the lowest point of the blend between the horizon and the zenith.
+	HorizonBlendMin Optional[float32]
+	// HorizonBlendStart is the point at which the horizon starts blending into the zenith.
+	HorizonBlendStart Optional[float32]
+	// HorizonBlendMieStart is the point at which the Mie scattering starts blending into the horizon.
+	HorizonBlendMieStart Optional[float32]
+	// HorizonBlendMax is the highest point of the blend between the horizon and the zenith.
+	HorizonBlendMax Optional[float32]
+	// RayleighStrength is the strength of the Rayleigh scattering.
+	RayleighStrength Optional[float32]
+	// SunMieStrength is the strength of the Mie scattering of the light of the sun.
+	SunMieStrength Optional[float32]
+	// MoonMieStrength is the strength of the Mie scattering of the light of the moon.
+	MoonMieStrength Optional[float32]
+	// SunGlareShape is the shape of the glare around the sun.
+	SunGlareShape Optional[float32]
+	// Operation is the operation that combines the value with that of the layers below. It is one of the
+	// AttributeCompositeOperation constants.
+	Operation int32
+}
+
+// Marshal encodes/decodes an AtmosphereAttributeData.
+func (x *AtmosphereAttributeData) Marshal(r IO) {
+	OptionalFunc(r, &x.SkyZenithColour, r.Int32RGB)
+	OptionalFunc(r, &x.SkyHorizonColour, r.Int32RGB)
+	OptionalFunc(r, &x.HorizonBlendMin, r.Float32)
+	OptionalFunc(r, &x.HorizonBlendStart, r.Float32)
+	OptionalFunc(r, &x.HorizonBlendMieStart, r.Float32)
+	OptionalFunc(r, &x.HorizonBlendMax, r.Float32)
+	OptionalFunc(r, &x.RayleighStrength, r.Float32)
+	OptionalFunc(r, &x.SunMieStrength, r.Float32)
+	OptionalFunc(r, &x.MoonMieStrength, r.Float32)
+	OptionalFunc(r, &x.SunGlareShape, r.Float32)
+	attributeCompositeOperations.Marshal(r, &x.Operation)
+}
+
 // AttributeData represents a polymorphic attribute value.
 type AttributeData struct {
 	// Type is the attribute data type. It is one of the AttributeDataType constants.
@@ -120,6 +224,10 @@ type AttributeData struct {
 	StringValue string
 	// StringOperation is the operation for string attributes. It is one of the AttributeStringOperation constants.
 	StringOperation int32
+	// Lighting is the lighting value if Type is AttributeDataTypeLighting.
+	Lighting LightingAttributeData
+	// Atmosphere is the atmosphere value if Type is AttributeDataTypeAtmosphere.
+	Atmosphere AtmosphereAttributeData
 }
 
 // Marshal encodes/decodes an AttributeData.
@@ -140,6 +248,10 @@ func (x *AttributeData) Marshal(r IO) {
 	case AttributeDataTypeString:
 		r.String(&x.StringValue)
 		attributeStringOperations.Marshal(r, &x.StringOperation)
+	case AttributeDataTypeLighting:
+		Single(r, &x.Lighting)
+	case AttributeDataTypeAtmosphere:
+		Single(r, &x.Atmosphere)
 	default:
 		r.UnknownEnumOption(x.Type, "attribute data type")
 	}
