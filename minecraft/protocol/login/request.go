@@ -322,7 +322,8 @@ func parseAsKey(k any, pub *ecdsa.PublicKey) error {
 
 // Encode encodes a login request using the encoded login chain passed and the client data. The request's
 // client data token is signed using the private key passed. It must be the same as the one used to get the
-// login chain. The multiplayer token is used as the Token field in the connection request.
+// login chain. The multiplayer token is used as the Token field in the connection request, and the claim
+// added to the login chain is valid around the time the token was issued at.
 func Encode(loginChain string, data ClientData, key *ecdsa.PrivateKey, token string, legacy bool) []byte {
 	// We first decode the login chain we actually got in a new certificate.
 	cert := &certificate{}
@@ -334,9 +335,10 @@ func Encode(loginChain string, data ClientData, key *ecdsa.PrivateKey, token str
 
 	x5uData := tok.Headers[0].ExtraHeaders["x5u"]
 	x5u, _ := x5uData.(string)
+	now := issueTime(token)
 	claims := jwt.Claims{
-		Expiry:    jwt.NewNumericDate(time.Now().Add(time.Hour * 6)),
-		NotBefore: jwt.NewNumericDate(time.Now().Add(-time.Hour * 6)),
+		Expiry:    jwt.NewNumericDate(now.Add(time.Hour * 6)),
+		NotBefore: jwt.NewNumericDate(now.Add(-time.Hour * 6)),
 	}
 
 	signer, _ := jose.NewSigner(jose.SigningKey{Key: key, Algorithm: jose.ES384}, &jose.SignerOptions{
@@ -361,6 +363,21 @@ func Encode(loginChain string, data ClientData, key *ecdsa.PrivateKey, token str
 	req.RawToken, _ = jwt.Signed(signer).Claims(data).Serialize()
 
 	return encodeRequest(req)
+}
+
+// issueTime returns the time the multiplayer token passed was issued at. The authorization service issues a
+// token for every login, so its time is that of the servers that validate the login, even if the local clock
+// is wrong. If the token does not hold the time it was issued at, the local time is returned.
+func issueTime(token string) time.Time {
+	tok, err := jwt.ParseSigned(token, []jose.SignatureAlgorithm{jose.ES384, jose.RS256})
+	if err != nil {
+		return time.Now()
+	}
+	var claims jwt.Claims
+	if err := tok.UnsafeClaimsWithoutVerification(&claims); err != nil || claims.IssuedAt == nil {
+		return time.Now()
+	}
+	return claims.IssuedAt.Time()
 }
 
 // encodeRequest encodes the request passed to a byte slice which is suitable for setting to the Connection

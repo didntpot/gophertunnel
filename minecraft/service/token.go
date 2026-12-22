@@ -154,7 +154,7 @@ func (e *AuthorizationEnvironment) Token(ctx context.Context, config TokenConfig
 	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
 		return nil, fmt.Errorf("decode response body: %w", err)
 	}
-	if result.Data == nil || !result.Data.Valid() {
+	if result.Data == nil || !result.Data.receive(resp.Header) {
 		return nil, errors.New("minecraft/service: AuthorizationEnvironment: invalid token result")
 	}
 	if err := decodeClaims(result.Data); err != nil {
@@ -197,7 +197,7 @@ func (e *AuthorizationEnvironment) Renew(ctx context.Context, token *Token, user
 	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
 		return nil, fmt.Errorf("decode response body: %w", err)
 	}
-	if result.Data == nil || !result.Data.Valid() {
+	if result.Data == nil || !result.Data.receive(resp.Header) {
 		return nil, errors.New("minecraft/service: invalid renew token result")
 	}
 	if err := decodeClaims(result.Data); err != nil {
@@ -422,12 +422,38 @@ type Token struct {
 
 	// Claims are the service-defined metadata claimed by the JWT token embedded in [Token.AuthorizationHeader].
 	Claims Claims `json:"-"`
+
+	// expiry is the time on the local clock at which the Token expires. Unlike ValidUntil, it is right
+	// even if the local clock is not. It is zero for a Token that was not issued by a request.
+	expiry time.Time
+}
+
+// receive sets the local expiry of a Token that has just been issued, using the 'Date' header of the
+// response that carried it, and returns whether the Token is valid. If the header is absent or cannot
+// be parsed, ValidUntil is compared with the local clock.
+func (t *Token) receive(header http.Header) bool {
+	if issued, err := http.ParseTime(header.Get("Date")); err == nil {
+		t.expiry = time.Now().Add(t.ValidUntil.Sub(issued))
+	}
+	return t.Valid()
+}
+
+// remaining returns how long it takes until the Token expires. The local clock may be corrected while
+// the Token is held, and the monotonic clock may stop while the system is suspended, so the shorter of
+// the durations that both measure is returned.
+func (t *Token) remaining() time.Duration {
+	if t.expiry.IsZero() {
+		return time.Until(t.ValidUntil)
+	}
+	now := time.Now()
+	return min(t.expiry.Sub(now), t.expiry.Round(0).Sub(now))
 }
 
 // decodeClaims parses the JWT embedded in [Token.AuthorizationHeader] and
 // populates [Token.Claims] from the decoded payload. The signature is not
-// cryptographically verified. Only the claim values are validated by
-// [Claims.Validate].
+// cryptographically verified, and the times claimed are not compared with
+// the local clock: the token was just issued by the service, which is the
+// one to judge it, while the local clock may be wrong.
 func decodeClaims(token *Token) error {
 	s := strings.TrimPrefix(token.AuthorizationHeader, "MCToken ")
 	parts := strings.Split(s, ".")
@@ -441,7 +467,7 @@ func decodeClaims(token *Token) error {
 	if err := json.Unmarshal(payload, &token.Claims); err != nil {
 		return fmt.Errorf("decode JWT claims: %w", err)
 	}
-	if err := token.Claims.Validate(jwt.Expected{}); err != nil {
+	if err := token.Claims.validateID(); err != nil {
 		return fmt.Errorf("validate JWT claims: %w", err)
 	}
 	return nil
@@ -462,17 +488,25 @@ type Claims struct {
 
 // Validate validates the fields claimed by the JWT token.
 func (c Claims) Validate(e jwt.Expected) error {
+	if err := c.validateID(); err != nil {
+		return err
+	}
+	return c.Claims.Validate(e)
+}
+
+// validateID validates that the JWT token claims a PlayerMessagingID.
+func (c Claims) validateID() error {
 	if c.PlayerMessagingID == uuid.Nil {
 		return errors.New("service: Token.Claims.PlayerMessagingID is uuid.Nil")
 	}
-	return c.Claims.Validate(e)
+	return nil
 }
 
 const expirationDelta = time.Minute
 
 // Valid returns a bool indicating if the Token is valid.
 func (t *Token) Valid() bool {
-	return t.AuthorizationHeader != "" && time.Now().Before(t.ValidUntil.Add(-expirationDelta))
+	return t.AuthorizationHeader != "" && t.remaining() > expirationDelta
 }
 
 // SetAuthHeader sets an 'Authorization' header of the request to [Token.AuthorizationHeader].
